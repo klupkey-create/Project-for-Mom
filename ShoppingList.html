@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Mom's Shopping List</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 20px auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        h1 {
+            text-align: center;
+            color: #1a3a52;
+        }
+        .input-section {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .input-row {
+            display: grid;
+            grid-template-columns: 1fr 2fr 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+        input {
+            padding: 10px;
+            border: 2px solid #0066cc;
+            border-radius: 4px;
+            font-size: 16px;
+        }
+        button {
+            padding: 10px 20px;
+            background-color: #0066cc;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            grid-column: 1 / -1;
+        }
+        button:hover {
+            background-color: #0052a3;
+        }
+        .button-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            grid-column: 1 / -1;
+        }
+        .button-row button {
+            grid-column: auto;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        th {
+            background-color: #0066cc;
+            color: white;
+            padding: 12px;
+            text-align: left;
+            font-weight: bold;
+        }
+        td {
+            padding: 12px;
+            border-bottom: 1px solid #ddd;
+        }
+        tr:hover {
+            background-color: #f0f4f8;
+        }
+        .aisle-header {
+            background-color: #e6f0ff;
+            font-weight: bold;
+            font-size: 16px;
+            color: #1a3a52;
+        }
+        .delete-btn {
+            background-color: #cc3333;
+            color: white;
+            border: none;
+            padding: 5px 10px;
+            border-radius: 3px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        .delete-btn:hover {
+            background-color: #990000;
+        }
+        .total-row {
+            background-color: #cce5ff;
+            font-weight: bold;
+            font-size: 16px;
+            color: #1a3a52;
+        }
+        .total-row td {
+            padding: 15px 12px;
+        }
+        @media print {
+            body {
+                background-color: white;
+            }
+            .input-section {
+                display: none;
+            }
+            .print-btn {
+                display: none;
+            }
+            table {
+                box-shadow: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <h1>Mom's Shopping List</h1>
+    
+    <div class="input-section">
+        <div class="input-row">
+            <input type="text" id="aisle" placeholder="Aisle (e.g., 1, 2, 3)" />
+            <input type="text" id="item" placeholder="Item Name" />
+            <input type="number" id="quantity" placeholder="Qty" min="1" value="1" />
+            <input type="number" id="price" placeholder="Price" min="0" step="0.01" />
+        </div>
+        <div class="button-row">
+            <button onclick="addItem()">Add Item</button>
+            <button class="print-btn" onclick="window.print()">Print List</button>
+        </div>
+        <button onclick="clearList()" style=" grid-column: 1 / -1;">Clear All</button>
+    </div>
+
+    <table id="listTable">
+        <thead>
+            <tr>
+                <th>Aisle</th>
+                <th>Item</th>
+                <th>Qty</th>
+                <th>Price</th>
+                <th>Total</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody id="listBody">
+        </tbody>
+    </table>
+
+    <script>
+        // Load data from browser storage
+        function loadList() {
+            const saved = localStorage.getItem('shoppingList');
+            if (saved) {
+                window.items = JSON.parse(saved);
+                displayList();
+            } else {
+                window.items = [];
+            }
+        }
+
+        // Add item
+        function addItem() {
+            const aisle = document.getElementById('aisle').value.trim();
+            const item = document.getElementById('item').value.trim();
+            const quantity = parseFloat(document.getElementById('quantity').value) || 1;
+            const price = parseFloat(document.getElementById('price').value) || 0;
+
+            if (!aisle || !item) {
+                alert('Please fill in Aisle and Item');
+                return;
+            }
+
+            window.items.push({ aisle, item, quantity, price });
+            saveList();
+            
+            // Clear inputs
+            document.getElementById('aisle').value = '';
+            document.getElementById('item').value = '';
+            document.getElementById('quantity').value = '1';
+            document.getElementById('price').value = '';
+            document.getElementById('item').focus();
+        }
+
+        // Delete item
+        function deleteItem(index) {
+            window.items.splice(index, 1);
+            saveList();
+        }
+
+        // Save to browser storage
+        function saveList() {
+            localStorage.setItem('shoppingList', JSON.stringify(window.items));
+            displayList();
+        }
+
+        // Display list sorted by aisle
+        function displayList() {
+            const tbody = document.getElementById('listBody');
+            tbody.innerHTML = '';
+
+            // Sort by aisle
+            const sorted = [...window.items].sort((a, b) => {
+                return a.aisle.localeCompare(b.aisle, undefined, { numeric: true });
+            });
+
+            let currentAisle = null;
+            let grandTotal = 0;
+
+            sorted.forEach((item, index) => {
+                const itemTotal = item.quantity * item.price;
+                grandTotal += itemTotal;
+
+                // Add aisle header if aisle changed
+                if (item.aisle !== currentAisle) {
+                    const headerRow = tbody.insertRow();
+                    headerRow.className = 'aisle-header';
+                    headerRow.innerHTML = `<td colspan="6">Aisle ${item.aisle}</td>`;
+                    currentAisle = item.aisle;
+                }
+
+                // Add item row
+                const row = tbody.insertRow();
+                row.innerHTML = `
+                    <td>${item.aisle}</td>
+                    <td>${item.item}</td>
+                    <td>${item.quantity}</td>
+                    <td>$${item.price.toFixed(2)}</td>
+                    <td>$${itemTotal.toFixed(2)}</td>
+                    <td><button class="delete-btn" onclick="deleteItem(${index})">Delete</button></td>
+                `;
+            });
+
+            // Add grand total
+            if (window.items.length > 0) {
+                const totalRow = tbody.insertRow();
+                totalRow.className = 'total-row';
+                totalRow.innerHTML = `
+                    <td colspan="4" style="text-align: right;">TOTAL:</td>
+                    <td>$${grandTotal.toFixed(2)}</td>
+                    <td></td>
+                `;
+            }
+        }
+
+        // Clear all items
+        function clearList() {
+            if (confirm('Are you sure? This will delete all items.')) {
+                window.items = [];
+                saveList();
+            }
+        }
+
+        // Allow Enter key to add item
+        document.addEventListener('DOMContentLoaded', function() {
+            loadList();
+            document.getElementById('price').addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') addItem();
+            });
+        });
+    </script>
+</body>
+</html>
